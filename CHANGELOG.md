@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
   `navigated` and a hint not to run it again, instead of a raw `ProtocolException` that echoed
   the whole script and said "retry once" (retrying repeated the navigation). In a month of
   session transcripts this was 32 of the tool's 77 errors, 22 of them repeated back to back.
+- A `call_tool` step inside `batch` now gets a hint showing the step written directly
+  (`{"tool": "<name>", ...}`) instead of "Unknown tool: call_tool".
 
 ### Changed
 - `execute_javascript` returns at most `max_chars` characters of JSON (default 50,000): a
@@ -18,6 +20,7 @@ All notable changes to this project are documented here. The format follows
   `total_chars`, so one result stays under Claude Code's MCP output limit.
 - `execute_javascript`'s `timeout` bounds (1 to 115 s) are in the schema, not only in the
   error.
+- The `batch` steps description says tools are named directly, with no `call_tool` wrapper.
 - Tools whose names were two characters apart are renamed, because such pairs are a measured
   cause of a model calling the wrong one: `get_cookies` -> `read_page_cookies`, `set_cookie`
   -> `write_cookie`, `get_local_storage` -> `read_local_storage`, `set_local_storage` ->

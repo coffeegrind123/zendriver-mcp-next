@@ -527,7 +527,9 @@ def install_catalog(mcp: FastMCP, surface: Surface) -> dict[str, Tool]:
             list[dict[str, Any]],
             Field(
                 description=(
-                    'Steps to run in order, each {"tool": name, "arguments": {...}}. A string '
+                    'Steps to run in order, each {"tool": name, "arguments": {...}}; name any '
+                    "tool directly, including ones found with search_tools (no call_tool "
+                    "wrapper). A string "
                     "argument '$N.path' is replaced by that field of step N's result "
                     "(0-based; list items by index, e.g. '$0.tabs.1.id'); '${N.path}' "
                     'substitutes inside a longer string. Example: [{"tool": "navigate", '
@@ -565,6 +567,16 @@ def install_catalog(mcp: FastMCP, surface: Surface) -> dict[str, Tool]:
                 raise InvalidArgumentError(
                     f"Step {i} must be an object with a 'tool' name.",
                     hint='Each step is {"tool": "name", "arguments": {...}}.',
+                )
+            if step["tool"] == "call_tool":
+                # Models wrap search-found tools in call_tool inside a batch (8 times in a
+                # month of transcripts); name the step they meant to write.
+                inner = step.get("arguments") or {}
+                name = inner.get("name") if isinstance(inner.get("name"), str) else "<name>"
+                raise InvalidArgumentError(
+                    f"Step {i} wraps a tool in call_tool; batch runs any tool by name directly.",
+                    hint=f'Write the step as {{"tool": "{name}", "arguments": {{...}}}} '
+                    "instead of nesting it in call_tool.",
                 )
             if step["tool"] not in catalog:
                 raise UnknownToolError(step["tool"], list(catalog))

@@ -166,3 +166,23 @@ def test_jobs_run_a_tool_in_the_background() -> None:
 def test_jobs_unknown_id() -> None:
     r = asyncio.run(_call("jobs", {"action": "get", "job_id": "job_nope"}))
     assert r.is_error and r.structured_content["code"] == "job_not_found"
+
+
+def test_batch_explains_a_call_tool_step_instead_of_only_saying_unknown() -> None:
+    # Transcripts (2026-12): 8 batch errors were "Unknown tool: call_tool" with a
+    # hint to use search_tools, which is not what was wrong.
+    step = {"tool": "call_tool", "arguments": {"name": "set_viewport", "arguments": {"width": 800}}}
+    r = asyncio.run(_call("batch", {"steps": [step]}))
+    assert r.is_error
+    hint = r.structured_content["hint"]
+    assert '"tool": "set_viewport"' in hint
+    assert "call_tool" in hint
+
+
+def test_batch_step_description_says_tools_are_named_directly() -> None:
+    async def desc() -> str:
+        async with Client(mcp) as c:
+            tools = {t.name: t for t in (await c.list_tools()).tools}
+            return tools["batch"].input_schema["properties"]["steps"]["description"]
+
+    assert "call_tool" in asyncio.run(desc())
