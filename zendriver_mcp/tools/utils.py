@@ -11,6 +11,7 @@ from typing import Annotated, Any, Literal
 
 from PIL import Image as PILImage
 from pydantic import BaseModel, Field
+from zendriver.core.connection import ProtocolException
 
 from zendriver_mcp import capture
 from zendriver_mcp.artifacts import publish, resolve_artifact_path
@@ -30,6 +31,14 @@ from zendriver_mcp.tools.base import DEFAULT_TOOL_TIMEOUT, JS_TIMEOUT_SECONDS, T
 # execute_javascript may wait this long for a script, leaving the tool's own budget room
 # to report the timeout instead of being cut off by it.
 MAX_JS_TIMEOUT = max(JS_TIMEOUT_SECONDS, DEFAULT_TOOL_TIMEOUT - 5.0)
+
+# CDP messages for "the page this script ran in is gone": a reload, a followed link, a
+# closed tab. The script's effects up to that point happened; only its value is lost.
+_NAVIGATED = (
+    "Inspected target navigated or closed",
+    "Execution context was destroyed",
+    "Cannot find context with specified id",
+)
 
 # Cap the returned screenshot width; vision tokens scale with pixel area, so a
 # 1920px capture costs ~3.5x a 1024px one for no readability gain. Downscaling
@@ -328,6 +337,8 @@ class UtilityTools(ToolBase):
         `return` (an async function body, so `await` works). Runs in the page's
         world, where the page could observe it. Nothing is rolled back: changes
         before an error stay, and a timed-out script may still be running.
+        A script that navigates (a reload, a followed link) loses its value:
+        navigate with navigate, then read the new page in a separate call.
         """
         if not 1 <= timeout <= MAX_JS_TIMEOUT:
             raise InvalidArgumentError(
@@ -347,6 +358,20 @@ class UtilityTools(ToolBase):
                     raise
                 body = "(async () => {\n" + script + "\n})()"
                 value = await self.run_js(body, timeout=timeout, world=World.MAIN)
+        except ProtocolException as e:
+            if not any(s in str(e) for s in _NAVIGATED):
+                raise
+            # The page went away under the script. Its effects happened, so the
+            # generic "retry once" would repeat them (observed: 22 back-to-back
+            # repeats in a month of transcripts). Say so, and do not echo the
+            # script, which CDP's message carries in full.
+            raise ZendriverMCPError(
+                "The page navigated or closed while the script ran, so its return value was lost.",
+                code=Code.NAVIGATED,
+                hint="What the script did before the navigation happened: do not run it again. "
+                "To reload or go to a URL use navigate; read the new page in a separate call "
+                "once it has loaded.",
+            ) from e
         except ToolTimeoutError as e:
             # Not cancellable: CDP has no way to stop a running promise, so the
             # script carries on in the page after we stop waiting. For a script

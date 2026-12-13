@@ -38,6 +38,7 @@ class Code(str, Enum):
     CHALLENGE_UNSOLVED = "challenge_unsolved"
     CONFLICT = "conflict"
     JS_ERROR = "js_error"
+    NAVIGATED = "navigated"
     NOT_INSTALLED = "not_installed"
     JOB_NOT_FOUND = "job_not_found"
     CANCELLED = "cancelled"

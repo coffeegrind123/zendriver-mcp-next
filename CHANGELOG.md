@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `execute_javascript` on a script that reloads the page or follows a link now fails with code
+  `navigated` and a hint not to run it again, instead of a raw `ProtocolException` that echoed
+  the whole script and said "retry once" (retrying repeated the navigation). In a month of
+  session transcripts this was 32 of the tool's 77 errors, 22 of them repeated back to back.
+
 ### Changed
 - Tools whose names were two characters apart are renamed, because such pairs are a measured
   cause of a model calling the wrong one: `get_cookies` -> `read_page_cookies`, `set_cookie`
