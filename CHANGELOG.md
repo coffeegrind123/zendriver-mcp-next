@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows
 - `execute_javascript`'s `timeout` bounds (1 to 115 s) are in the schema, not only in the
   error.
 - The `batch` steps description says tools are named directly, with no `call_tool` wrapper.
+- The instructions' loop starts at `start_browser`, and they name `describe_tool`.
 - Tools whose names were two characters apart are renamed, because such pairs are a measured
   cause of a model calling the wrong one: `get_cookies` -> `read_page_cookies`, `set_cookie`
   -> `write_cookie`, `get_local_storage` -> `read_local_storage`, `set_local_storage` ->

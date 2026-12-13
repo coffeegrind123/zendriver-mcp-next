@@ -29,3 +29,14 @@ def test_the_server_sends_them() -> None:
     from zendriver_mcp.tools import mcp
 
     assert mcp.instructions == INSTRUCTIONS
+
+
+def test_the_loop_starts_with_start_browser() -> None:
+    # Transcripts (2026-12): 32 errors were "Browser not started" / "No page loaded".
+    loop = next(line for line in INSTRUCTIONS.splitlines() if line.startswith("Loop:"))
+    assert loop.index("start_browser") < loop.index("navigate")
+
+
+def test_describe_tool_is_named_next_to_search_tools() -> None:
+    assert "describe_tool" in INSTRUCTIONS
+    assert INSTRUCTIONS.index("search_tools") < INSTRUCTIONS.index("describe_tool")

@@ -10,7 +10,7 @@ INSTRUCTIONS = """\
 Controls one real, headed Chrome (zendriver, CDP) that is built to look like a person's browser, \
 not automation. One browser per server; tabs are shared with anyone else using this server.
 
-Loop: navigate(url) -> get_interaction_tree -> click / type_text / press_key -> \
+Loop: start_browser -> navigate(url) -> get_interaction_tree -> click / type_text / press_key -> \
 get_text_content or screenshot. navigate waits for the page to settle; do not add a wait after it. \
 Use wait_for_element after a click that loads something.
 
@@ -36,7 +36,8 @@ More tools: only the core loop is listed. Find the rest with search_tools (forms
 downloads, waits for text or URL, PDF, session export, cookies, storage, \
 network logs and response bodies, mocking, blocking, headers, proxy, emulation of device/network/geolocation/timezone/\
 locale, permissions, accessibility tree, tracing, heap snapshots, Lighthouse, screencasts, \
-Cloudflare challenges, security audit, human-like input, shadow DOM). Run one with call_tool, \
+Cloudflare challenges, security audit, human-like input, shadow DOM); describe_tool gives one's \
+exact schema. Run one with call_tool, \
 a known sequence with batch (later steps read earlier results as "$N.field"), and anything slow \
 with jobs(action="start") then jobs(action="wait").
 
