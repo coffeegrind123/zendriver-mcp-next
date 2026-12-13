@@ -2,6 +2,7 @@
 import asyncio
 import fnmatch
 import io
+import json
 import os
 import re
 import tempfile
@@ -32,6 +33,11 @@ from zendriver_mcp.tools.base import DEFAULT_TOOL_TIMEOUT, JS_TIMEOUT_SECONDS, T
 # to report the timeout instead of being cut off by it.
 MAX_JS_TIMEOUT = max(JS_TIMEOUT_SECONDS, DEFAULT_TOOL_TIMEOUT - 5.0)
 
+# execute_javascript returns at most this many characters of JSON by default. Claude Code
+# refuses MCP output over 25,000 tokens, and a script that returns a whole page would hit
+# that; 50,000 characters is ~12-17k tokens, leaving room for the rest of the result.
+JS_RESULT_MAX_CHARS = 50_000
+
 # CDP messages for "the page this script ran in is gone": a reload, a followed link, a
 # closed tab. The script's effects up to that point happened; only its value is lost.
 _NAVIGATED = (
@@ -59,14 +65,29 @@ class ScreenshotResult(Result):
 
 
 class JsResult(Result):
-    value: Any = Field(default=None, description="The expression's value, as JSON (null if none).")
+    value: Any = Field(
+        default=None,
+        description="The expression's value, as JSON (null if none). When truncated, the first max_chars characters of its JSON text, as a string.",
+    )
     has_value: bool = Field(description="False when the expression produced undefined/null.")
+    truncated: bool | None = Field(
+        default=None,
+        description="True when the value's JSON was longer than max_chars and was cut.",
+    )
+    total_chars: int | None = Field(
+        default=None, description="Length of the full JSON value when truncated."
+    )
 
     def render(self) -> str:
         import json
 
         if not self.has_value:
             return "(no return value)"
+        if self.truncated:
+            return (
+                f"{self.value}\n... (truncated: {self.total_chars} characters in all; return less, "
+                "or raise max_chars)"
+            )
         return json.dumps(self.value, separators=(",", ":"), default=str, ensure_ascii=False)
 
 
@@ -326,9 +347,18 @@ class UtilityTools(ToolBase):
         timeout: Annotated[
             float,
             Field(
-                description=f"Seconds to wait for the result, promises included, between 1 and {MAX_JS_TIMEOUT:.0f}. Raise it for scripts that poll or retry. Example: 45"
+                ge=1,
+                le=MAX_JS_TIMEOUT,
+                description=f"Seconds to wait for the result, promises included, between 1 and {MAX_JS_TIMEOUT:.0f}. Raise it for scripts that poll or retry. Example: 45",
             ),
         ] = JS_TIMEOUT_SECONDS,
+        max_chars: Annotated[
+            int,
+            Field(
+                ge=1,
+                description=f"Most characters of the value's JSON to return (default {JS_RESULT_MAX_CHARS}); longer values are truncated and say so. Example: 100000",
+            ),
+        ] = JS_RESULT_MAX_CHARS,
     ) -> JsResult:
         """Execute JavaScript in the page's own context and return its value as JSON.
 
@@ -339,6 +369,7 @@ class UtilityTools(ToolBase):
         before an error stay, and a timed-out script may still be running.
         A script that navigates (a reload, a followed link) loses its value:
         navigate with navigate, then read the new page in a separate call.
+        Values over max_chars of JSON are truncated and say so.
         """
         if not 1 <= timeout <= MAX_JS_TIMEOUT:
             raise InvalidArgumentError(
@@ -385,6 +416,15 @@ class UtilityTools(ToolBase):
             ) from e
         if value is None:
             return JsResult(summary="(no return value)", value=None, has_value=False)
+        text = json.dumps(value, separators=(",", ":"), default=str, ensure_ascii=False)
+        if len(text) > max_chars:
+            return JsResult(
+                summary=f"JavaScript returned {len(text)} characters of JSON; the first {max_chars} are shown",
+                value=text[:max_chars],
+                has_value=True,
+                truncated=True,
+                total_chars=len(text),
+            )
         return JsResult(summary="JavaScript returned a value", value=value, has_value=True)
 
     async def wait(

@@ -94,7 +94,7 @@
 
 | Tool | Effect | Tab | Listed | Parameters | Summary |
 |---|---|---|---|---|---|
-| `execute_javascript` | write | tab | yes | `script`, `timeout?` | Execute JavaScript in the page's own context and return its value as JSON. |
+| `execute_javascript` | write | tab | yes | `script`, `timeout?`, `max_chars?` | Execute JavaScript in the page's own context and return its value as JSON. |
 | `run_security_audit` | read | tab |  | none | Audit the loaded page's client-side security posture. |
 | `save_pdf` | write | tab |  | `save_path?`, `landscape?`, `background?` | Save the page as a PDF, as Chrome's Print to PDF would. |
 | `screenshot` | read | tab | yes | `save_path?`, `full_resolution?`, `full_page?`, `selector?` | Take a screenshot of the visible viewport as an image you can look at directly. |

@@ -1,7 +1,8 @@
-"""execute_javascript in a real Chrome: a script that navigates.
+"""execute_javascript in a real Chrome: a script that navigates, and a huge value.
 
 The unit tests fake CDP's messages; these check that real Chrome sends one of
-them when a script reloads the page or follows a link.
+them when a script reloads the page or follows a link, and that the cap holds
+on a real value.
 """
 
 from __future__ import annotations
@@ -38,6 +39,11 @@ async def _scenario(c: Any) -> dict[str, Any]:
         sites.close()
     sc(await c.call_tool("navigate", {"url": data_url(PAGE), "settle": 1}))
     out["after"] = sc(await c.call_tool("execute_javascript", {"script": "return 1 + 1"}))
+    out["big"] = sc(
+        await c.call_tool(
+            "execute_javascript", {"script": "return 'x'.repeat(200000)", "max_chars": 5000}
+        )
+    )
     return out
 
 
@@ -63,3 +69,10 @@ def test_leaving_the_page_mid_script_is_a_navigated_error(run: dict[str, Any]) -
 
 def test_the_tab_still_works_afterwards(run: dict[str, Any]) -> None:
     assert run["after"]["value"] == 2
+
+
+def test_a_huge_value_is_truncated_live(run: dict[str, Any]) -> None:
+    big = run["big"]
+    assert big["truncated"] is True
+    assert big["total_chars"] == 200002  # the JSON string, quotes included
+    assert len(big["value"]) == 5000

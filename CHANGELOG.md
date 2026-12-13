@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format follows
   session transcripts this was 32 of the tool's 77 errors, 22 of them repeated back to back.
 
 ### Changed
+- `execute_javascript` returns at most `max_chars` characters of JSON (default 50,000): a
+  longer value comes back as its truncated JSON text with `truncated: true` and
+  `total_chars`, so one result stays under Claude Code's MCP output limit.
+- `execute_javascript`'s `timeout` bounds (1 to 115 s) are in the schema, not only in the
+  error.
 - Tools whose names were two characters apart are renamed, because such pairs are a measured
   cause of a model calling the wrong one: `get_cookies` -> `read_page_cookies`, `set_cookie`
   -> `write_cookie`, `get_local_storage` -> `read_local_storage`, `set_local_storage` ->
